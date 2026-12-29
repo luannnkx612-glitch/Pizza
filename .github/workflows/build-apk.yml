@@ -1,0 +1,339 @@
+name: Build PAQ9A Extractor APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Generate Android Project
+        run: |
+          mkdir -p app/src/main/cpp app/src/main/java/com/example/paq9aextractor app/src/main/res/layout
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Paq9aExtractor"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=true
+          kotlin.code.style=official
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.example.paq9aextractor"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.example.paq9aextractor"
+                  minSdk = 24
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              externalNativeBuild {
+                  cmake {
+                      path = file("src/main/cpp/CMakeLists.txt")
+                      version = "3.22.1"
+                  }
+              }
+          }
+
+          dependencies {
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("androidx.activity:activity-ktx:1.9.3")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:allowBackup="true"
+                  android:label="PAQ9A Game Extractor"
+                  android:theme="@style/Theme.AppCompat.Light.DarkActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="20dp"
+              android:gravity="center_horizontal">
+
+              <Button
+                  android:id="@+id/btnSelectFile"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="انتخاب فایل بازی (.paq9a) و استخراج" />
+
+              <ProgressBar
+                  android:id="@+id/progressBar"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="16dp"
+                  android:visibility="gone" />
+
+              <ScrollView
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:layout_marginTop="16dp">
+
+                  <TextView
+                      android:id="@+id/tvStatus"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:text="آماده برای انتخاب فایل..."
+                      android:textSize="14sp" />
+              </ScrollView>
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/cpp/CMakeLists.txt
+          cmake_minimum_required(VERSION 3.22.1)
+          project("paq9aextractor")
+
+          add_library(paq9aextractor SHARED native-lib.cpp)
+          target_compile_options(paq9aextractor PRIVATE -O3 -std=c++14)
+
+          find_library(log-lib log)
+          target_link_libraries(paq9aextractor ${log-lib})
+          EOF
+
+          cat << 'EOF' > app/src/main/cpp/native-lib.cpp
+          #include <jni.h>
+          #include <string>
+          #include <unistd.h>
+
+          #define main paq9a_main
+          #include "paq9a.cpp"
+          #undef main
+
+          extern "C" JNIEXPORT jint JNICALL
+          Java_com_example_paq9aextractor_MainActivity_extractPaq9aNative(
+                  JNIEnv* env,
+                  jobject,
+                  jstring archivePath_,
+                  jstring outputDir_) {
+
+              const char* archivePath = env->GetStringUTFChars(archivePath_, nullptr);
+              const char* outputDir = env->GetStringUTFChars(outputDir_, nullptr);
+
+              chdir(outputDir);
+
+              char arg0[] = "paq9a";
+              char arg1[] = "x";
+              char* argv[] = { arg0, arg1, const_cast<char*>(archivePath), nullptr };
+
+              int result = paq9a_main(3, argv);
+
+              env->ReleaseStringUTFChars(archivePath_, archivePath);
+              env->ReleaseStringUTFChars(outputDir_, outputDir);
+
+              return result;
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/paq9aextractor/MainActivity.kt
+          package com.example.paq9aextractor
+
+          import android.net.Uri
+          import android.os.Bundle
+          import android.view.View
+          import android.widget.Button
+          import android.widget.ProgressBar
+          import android.widget.TextView
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import java.io.File
+          import java.io.FileOutputStream
+          import kotlin.concurrent.thread
+
+          class MainActivity : AppCompatActivity() {
+
+              companion object {
+                  init {
+                      System.loadLibrary("paq9aextractor")
+                  }
+              }
+
+              external fun extractPaq9aNative(archivePath: String, outputDir: String): Int
+
+              private lateinit var btnSelectFile: Button
+              private lateinit var progressBar: ProgressBar
+              private lateinit var tvStatus: TextView
+
+              private val playableExtensions = setOf(
+                  "exe", "bat", "iso", "bin", "cue", "chd",
+                  "cso", "pbp", "nsp", "xci", "nds", "3ds", "gba", "rom", "apk"
+              )
+
+              private val pickFileLauncher = registerForActivityResult(
+                  ActivityResultContracts.OpenDocument()
+              ) { uri: Uri? ->
+                  if (uri != null) {
+                      startExtraction(uri)
+                  }
+              }
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  btnSelectFile = findViewById(R.id.btnSelectFile)
+                  progressBar = findViewById(R.id.progressBar)
+                  tvStatus = findViewById(R.id.tvStatus)
+
+                  btnSelectFile.setOnClickListener {
+                      pickFileLauncher.launch(arrayOf("*/*"))
+                  }
+              }
+
+              private fun startExtraction(uri: Uri) {
+                  btnSelectFile.isEnabled = false
+                  progressBar.visibility = View.VISIBLE
+                  tvStatus.text = "⏳ در حال آماده‌سازی فایل..."
+
+                  thread {
+                      try {
+                          val tempArchive = File(cacheDir, "input_game.paq9a")
+                          contentResolver.openInputStream(uri)?.use { input ->
+                              FileOutputStream(tempArchive).use { output ->
+                                  input.copyTo(output)
+                              }
+                          }
+
+                          val outputDir = File(getExternalFilesDir(null), "extracted_game")
+                          if (!outputDir.exists()) outputDir.mkdirs()
+
+                          runOnUiThread {
+                              tvStatus.text = "⏳ در حال استخراج (ممکن است چند دقیقه طول بکشد)..."
+                          }
+
+                          val res = extractPaq9aNative(tempArchive.absolutePath, outputDir.absolutePath)
+                          tempArchive.delete()
+
+                          val foundFiles = outputDir.walkTopDown()
+                              .filter { it.isFile && it.extension.lowercase() in playableExtensions }
+                              .map { it.absolutePath }
+                              .toList()
+
+                          runOnUiThread {
+                              progressBar.visibility = View.GONE
+                              btnSelectFile.isEnabled = true
+
+                              if (res == 0) {
+                                  val sb = StringBuilder()
+                                  sb.append("✅ استخراج با موفقیت انجام شد!\n\n")
+                                  sb.append("📂 مسیر خروجی:\n${outputDir.absolutePath}\n\n")
+                                  if (foundFiles.isNotEmpty()) {
+                                      sb.append("🎮 فایل‌های قابل بازی:\n")
+                                      foundFiles.forEach { sb.append("• $it\n") }
+                                  } else {
+                                      sb.append("⚠️ فایل اجرایی معروفی پیدا نشد؛ پوشه خروجی را بررسی کنید.")
+                                  }
+                                  tvStatus.text = sb.toString()
+                              } else {
+                                  tvStatus.text = "❌ خطا در استخراج (کد خطا: $res)"
+                              }
+                          }
+                      } catch (e: Exception) {
+                          runOnUiThread {
+                              progressBar.visibility = View.GONE
+                              btnSelectFile.isEnabled = true
+                              tvStatus.text = "❌ خطا: ${e.message}"
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+      - name: Download paq9a.cpp source
+        run: |
+          wget -q https://mattmahoney.net/dc/paq9a.zip -O /tmp/paq9a.zip
+          unzip -o /tmp/paq9a.zip paq9a.cpp -d app/src/main/cpp/
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paq9a-extractor-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

@@ -626,9 +626,10 @@ jobs:
           }
           EOF
 
-      - name: Download paq9a.cpp source directly from GitHub
+      - name: Clone paq9a source
         run: |
-          curl -fL "https://raw.githubusercontent.com/FS-make-simple/paq9a/master/paq9a.cpp" -o app/src/main/cpp/paq9a.cpp
+          git clone --depth 1 https://github.com/FS-make-simple/paq9a.git /tmp/paq9a_repo
+          cp /tmp/paq9a_repo/paq9a.cpp app/src/main/cpp/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

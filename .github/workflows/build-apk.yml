@@ -156,7 +156,7 @@ jobs:
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:text="استخراج PAQ9A و تبدیل هوشمند bin.data/mode به فایل BIN قابل بازی"
+                      android:text="استخراج هوشمند PAQ9A و تبدیل bin.data/mode به فایل BIN بازی"
                       android:textColor="#94A3B8"
                       android:textSize="12sp"
                       android:gravity="center"
@@ -469,9 +469,6 @@ jobs:
                   return result
               }
 
-              /**
-               * بازسازی فایل PS1 .bin از ترکیب داده‌های mode و data
-               */
               private fun reconstructCosiBin(modeFile: File, dataFile: File, outputFile: File) {
                   val cdSync = byteArrayOf(
                       0x00.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
@@ -489,15 +486,11 @@ jobs:
                                   val mRead = modeIn.read(modeBuf)
                                   if (mRead <= 0) break
 
-                                  // خواندن قطعه داده مربوط به سکتور
                                   val dRead = dataIn.read(sectorData, 0, 2336)
                                   if (dRead <= 0) break
 
-                                  // نوشتن Sync Header سکتور استاندارد دیسک (۱۲ بایت)
                                   binOut.write(cdSync)
-                                  // نوشتن هدر سکتور از فایل mode (۴ بایت)
                                   binOut.write(modeBuf, 0, 4)
-                                  // نوشتن دیتای اصلی سکتور
                                   binOut.write(sectorData, 0, dRead)
                               }
                           }
@@ -514,7 +507,6 @@ jobs:
                           val outBin = File(modeF.parentFile, "$basePrefix.bin")
                           try {
                               reconstructCosiBin(modeF, dataF, outBin)
-                              // پس از تبدیل موفق، فایل‌های موقت را پاک می‌کنیم
                               modeF.delete()
                               dataF.delete()
                               return outBin
@@ -558,7 +550,6 @@ jobs:
                               FileOutputStream(tempArchive).use { output -> input.copyTo(output) }
                           }
 
-                          // بررسی نوع فایل
                           val isPaq = tempArchive.length() >= 4 && tempArchive.inputStream().use {
                               val h = ByteArray(4)
                               it.read(h)
@@ -580,15 +571,13 @@ jobs:
                                   return@thread
                               }
                           } else {
-                              // اگر خود فایل انتخابی .bin.mode یا تک‌فایل بود، مستقیماً به staging منتقل می‌شود
                               tempArchive.renameTo(File(stagingDir, originalName))
                           }
 
                           runOnUiThread {
-                              tvStatus.text = "⏳ ۳/۴: بررسی و تبدیل سکتورهای COSI به فایل نهایی دیسک (.bin)..."
+                              tvStatus.text = "⏳ ۳/۴: بررسی و بازسازی سکتورهای COSI به فایل نهایی دیسک (.bin)..."
                           }
 
-                          // تبدیل خودکار تمام فایل‌های bin.data و bin.mode به فایل .bin
                           checkAndReconstructCosi(stagingDir)
 
                           runOnUiThread {
@@ -637,14 +626,9 @@ jobs:
           }
           EOF
 
-      - name: Download paq9a.cpp source
+      - name: Download paq9a.cpp source directly from GitHub
         run: |
-          curl -fL -A "Mozilla/5.0" "https://mattmahoney.net/dc/paq9a.zip" -o /tmp/paq9a.zip || true
-          if ! unzip -tq /tmp/paq9a.zip >/dev/null 2>&1; then
-            echo "Fallback to Wayback Machine..."
-            curl -fL "https://web.archive.org/web/2024id_/https://mattmahoney.net/dc/paq9a.zip" -o /tmp/paq9a.zip
-          fi
-          unzip -o /tmp/paq9a.zip paq9a.cpp -d app/src/main/cpp/
+          curl -fL "https://raw.githubusercontent.com/FS-make-simple/paq9a/master/paq9a.cpp" -o app/src/main/cpp/paq9a.cpp
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Generate Android Project
         run: |
-          mkdir -p app/src/main/cpp app/src/main/java/com/example/paq9aextractor app/src/main/res/layout
+          mkdir -p app/src/main/cpp app/src/main/java/com/example/paq9aextractor app/src/main/res/layout app/src/main/res/values
 
           cat << 'EOF' > settings.gradle.kts
           pluginManagement {
@@ -60,8 +60,8 @@ jobs:
                   applicationId = "com.example.paq9aextractor"
                   minSdk = 24
                   targetSdk = 35
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 3
+                  versionName = "3.0"
               }
 
               buildTypes {
@@ -89,8 +89,22 @@ jobs:
 
           dependencies {
               implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
               implementation("androidx.activity:activity-ktx:1.9.3")
+              implementation("androidx.documentfile:documentfile:1.0.1")
           }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+                  <item name="colorPrimary">#2563EB</item>
+                  <item name="colorPrimaryVariant">#1D4ED8</item>
+                  <item name="colorOnPrimary">#FFFFFF</item>
+                  <item name="android:statusBarColor">#1E293B</item>
+              </style>
+          </resources>
           EOF
 
           cat << 'EOF' > app/src/main/AndroidManifest.xml
@@ -98,8 +112,9 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
                   android:allowBackup="true"
-                  android:label="PAQ9A Game Extractor"
-                  android:theme="@style/Theme.AppCompat.Light.DarkActionBar">
+                  android:label="PAQ9A Game Converter"
+                  android:supportsRtl="true"
+                  android:theme="@style/AppTheme">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
@@ -114,40 +129,175 @@ jobs:
 
           cat << 'EOF' > app/src/main/res/layout/activity_main.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:app="http://schemas.android.com/apk/res-auto"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:orientation="vertical"
-              android:padding="20dp"
-              android:gravity="center_horizontal">
+              android:background="#0F172A"
+              android:fillViewport="true">
 
-              <Button
-                  android:id="@+id/btnSelectFile"
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:text="انتخاب فایل بازی (.paq9a) و استخراج" />
+                  android:orientation="vertical"
+                  android:padding="20dp">
 
-              <ProgressBar
-                  android:id="@+id/progressBar"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="16dp"
-                  android:visibility="gone" />
-
-              <ScrollView
-                  android:layout_width="match_parent"
-                  android:layout_height="0dp"
-                  android:layout_weight="1"
-                  android:layout_marginTop="16dp">
-
+                  <!-- Header -->
                   <TextView
-                      android:id="@+id/tvStatus"
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:text="آماده برای انتخاب فایل..."
-                      android:textSize="14sp" />
-              </ScrollView>
-          </LinearLayout>
+                      android:text="🎮 مبدل و استخراج‌گر بازی"
+                      android:textColor="#F8FAFC"
+                      android:textSize="22sp"
+                      android:textStyle="bold"
+                      android:gravity="center"
+                      android:layout_marginBottom="6dp" />
+
+                  <TextView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:text="استخراج PAQ9A و تبدیل هوشمند bin.data/mode به فایل BIN قابل بازی"
+                      android:textColor="#94A3B8"
+                      android:textSize="12sp"
+                      android:gravity="center"
+                      android:layout_marginBottom="24dp" />
+
+                  <!-- Card 1: Input File -->
+                  <com.google.android.material.card.MaterialCardView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginBottom="16dp"
+                      app:cardBackgroundColor="#1E293B"
+                      app:cardCornerRadius="14dp"
+                      app:strokeColor="#334155"
+                      app:strokeWidth="1dp">
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:padding="16dp">
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="📦 فایل آرشیو بازی"
+                              android:textColor="#E2E8F0"
+                              android:textSize="15sp"
+                              android:textStyle="bold" />
+
+                          <TextView
+                              android:id="@+id/tvSelectedFile"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:text="هیچ فایلی انتخاب نشده است"
+                              android:textColor="#64748B"
+                              android:textSize="13sp"
+                              android:layout_marginTop="4dp"
+                              android:layout_marginBottom="12dp" />
+
+                          <com.google.android.material.button.MaterialButton
+                              android:id="@+id/btnSelectFile"
+                              android:layout_width="match_parent"
+                              android:layout_height="48dp"
+                              android:text="انتخاب فایل بازی (.paq9a / .bin.mode / ...)"
+                              android:textSize="13sp"
+                              app:cornerRadius="10dp"
+                              app:backgroundTint="#3B82F6" />
+                      </LinearLayout>
+                  </com.google.android.material.card.MaterialCardView>
+
+                  <!-- Card 2: Output Directory -->
+                  <com.google.android.material.card.MaterialCardView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginBottom="20dp"
+                      app:cardBackgroundColor="#1E293B"
+                      app:cardCornerRadius="14dp"
+                      app:strokeColor="#334155"
+                      app:strokeWidth="1dp">
+
+                      <LinearLayout
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical"
+                          android:padding="16dp">
+
+                          <TextView
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="📂 پوشه ذخیره خروجی"
+                              android:textColor="#E2E8F0"
+                              android:textSize="15sp"
+                              android:textStyle="bold" />
+
+                          <TextView
+                              android:id="@+id/tvSelectedFolder"
+                              android:layout_width="match_parent"
+                              android:layout_height="wrap_content"
+                              android:text="هیچ پوشه‌ای انتخاب نشده است"
+                              android:textColor="#64748B"
+                              android:textSize="13sp"
+                              android:layout_marginTop="4dp"
+                              android:layout_marginBottom="12dp" />
+
+                          <com.google.android.material.button.MaterialButton
+                              android:id="@+id/btnSelectFolder"
+                              android:layout_width="match_parent"
+                              android:layout_height="48dp"
+                              android:text="انتخاب پوشه ذخیره‌سازی دلخواه"
+                              android:textSize="13sp"
+                              app:cornerRadius="10dp"
+                              app:backgroundTint="#0EA5E9" />
+                      </LinearLayout>
+                  </com.google.android.material.card.MaterialCardView>
+
+                  <!-- Action Button -->
+                  <com.google.android.material.button.MaterialButton
+                      android:id="@+id/btnStartExtract"
+                      android:layout_width="match_parent"
+                      android:layout_height="56dp"
+                      android:text="🚀 شروع تبدیل و استخراج"
+                      android:textSize="16sp"
+                      android:textStyle="bold"
+                      android:enabled="false"
+                      app:cornerRadius="12dp"
+                      app:backgroundTint="#10B981" />
+
+                  <!-- Progress Bar -->
+                  <com.google.android.material.progressindicator.LinearProgressIndicator
+                      android:id="@+id/progressBar"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:indeterminate="true"
+                      android:visibility="gone"
+                      android:layout_marginTop="16dp"
+                      app:indicatorColor="#10B981"
+                      app:trackColor="#334155" />
+
+                  <!-- Status Output Card -->
+                  <com.google.android.material.card.MaterialCardView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:layout_marginTop="16dp"
+                      app:cardBackgroundColor="#1E293B"
+                      app:cardCornerRadius="14dp"
+                      app:strokeColor="#334155"
+                      app:strokeWidth="1dp">
+
+                      <TextView
+                          android:id="@+id/tvStatus"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:padding="16dp"
+                          android:text="منتظر انتخاب فایل و پوشه مقصد..."
+                          android:textColor="#94A3B8"
+                          android:textSize="13sp"
+                          android:lineSpacingExtra="4dp" />
+                  </com.google.android.material.card.MaterialCardView>
+
+              </LinearLayout>
+          </ScrollView>
           EOF
 
           cat << 'EOF' > app/src/main/cpp/CMakeLists.txt
@@ -165,10 +315,14 @@ jobs:
           #include <jni.h>
           #include <string>
           #include <unistd.h>
+          #include <cstdlib>
 
+          struct ExitException { int code; };
+          #define exit(c) throw ExitException{c}
           #define main paq9a_main
           #include "paq9a.cpp"
           #undef main
+          #undef exit
 
           extern "C" JNIEXPORT jint JNICALL
           Java_com_example_paq9aextractor_MainActivity_extractPaq9aNative(
@@ -186,7 +340,14 @@ jobs:
               char arg1[] = "x";
               char* argv[] = { arg0, arg1, const_cast<char*>(archivePath), nullptr };
 
-              int result = paq9a_main(3, argv);
+              int result = 0;
+              try {
+                  result = paq9a_main(3, argv);
+              } catch (ExitException& e) {
+                  result = e.code;
+              } catch (...) {
+                  result = -1;
+              }
 
               env->ReleaseStringUTFChars(archivePath_, archivePath);
               env->ReleaseStringUTFChars(outputDir_, outputDir);
@@ -198,15 +359,19 @@ jobs:
           cat << 'EOF' > app/src/main/java/com/example/paq9aextractor/MainActivity.kt
           package com.example.paq9aextractor
 
+          import android.content.Intent
           import android.net.Uri
           import android.os.Bundle
+          import android.provider.OpenableColumns
           import android.view.View
           import android.widget.Button
           import android.widget.ProgressBar
           import android.widget.TextView
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
+          import androidx.documentfile.provider.DocumentFile
           import java.io.File
+          import java.io.FileInputStream
           import java.io.FileOutputStream
           import kotlin.concurrent.thread
 
@@ -220,20 +385,43 @@ jobs:
 
               external fun extractPaq9aNative(archivePath: String, outputDir: String): Int
 
+              private var selectedFileUri: Uri? = null
+              private var selectedFolderUri: Uri? = null
+
+              private lateinit var tvSelectedFile: TextView
+              private lateinit var tvSelectedFolder: TextView
               private lateinit var btnSelectFile: Button
+              private lateinit var btnSelectFolder: Button
+              private lateinit var btnStartExtract: Button
               private lateinit var progressBar: ProgressBar
               private lateinit var tvStatus: TextView
 
               private val playableExtensions = setOf(
-                  "exe", "bat", "iso", "bin", "cue", "chd",
-                  "cso", "pbp", "nsp", "xci", "nds", "3ds", "gba", "rom", "apk"
+                  "bin", "iso", "cue", "chd", "cso", "pbp",
+                  "nsp", "xci", "nds", "3ds", "gba", "apk", "exe"
               )
 
               private val pickFileLauncher = registerForActivityResult(
                   ActivityResultContracts.OpenDocument()
               ) { uri: Uri? ->
                   if (uri != null) {
-                      startExtraction(uri)
+                      selectedFileUri = uri
+                      tvSelectedFile.text = "✓ " + getFileName(uri)
+                      updateStartButton()
+                  }
+              }
+
+              private val pickFolderLauncher = registerForActivityResult(
+                  ActivityResultContracts.OpenDocumentTree()
+              ) { uri: Uri? ->
+                  if (uri != null) {
+                      contentResolver.takePersistableUriPermission(
+                          uri,
+                          Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                      )
+                      selectedFolderUri = uri
+                      tvSelectedFolder.text = "✓ مسیر انتخاب شد"
+                      updateStartButton()
                   }
               }
 
@@ -241,71 +429,210 @@ jobs:
                   super.onCreate(savedInstanceState)
                   setContentView(R.layout.activity_main)
 
+                  tvSelectedFile = findViewById(R.id.tvSelectedFile)
+                  tvSelectedFolder = findViewById(R.id.tvSelectedFolder)
                   btnSelectFile = findViewById(R.id.btnSelectFile)
+                  btnSelectFolder = findViewById(R.id.btnSelectFolder)
+                  btnStartExtract = findViewById(R.id.btnStartExtract)
                   progressBar = findViewById(R.id.progressBar)
                   tvStatus = findViewById(R.id.tvStatus)
 
                   btnSelectFile.setOnClickListener {
                       pickFileLauncher.launch(arrayOf("*/*"))
                   }
+
+                  btnSelectFolder.setOnClickListener {
+                      pickFolderLauncher.launch(null)
+                  }
+
+                  btnStartExtract.setOnClickListener {
+                      val fileUri = selectedFileUri
+                      val folderUri = selectedFolderUri
+                      if (fileUri != null && folderUri != null) {
+                          startProcessing(fileUri, folderUri)
+                      }
+                  }
               }
 
-              private fun startExtraction(uri: Uri) {
-                  btnSelectFile.isEnabled = false
-                  progressBar.visibility = View.VISIBLE
-                  tvStatus.text = "⏳ در حال آماده‌سازی فایل..."
+              private fun updateStartButton() {
+                  btnStartExtract.isEnabled = (selectedFileUri != null && selectedFolderUri != null)
+              }
 
-                  thread {
-                      try {
-                          val tempArchive = File(cacheDir, "input_game.paq9a")
-                          contentResolver.openInputStream(uri)?.use { input ->
-                              FileOutputStream(tempArchive).use { output ->
-                                  input.copyTo(output)
+              private fun getFileName(uri: Uri): String {
+                  var result = "selected_file"
+                  contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                      if (cursor.moveToFirst()) {
+                          val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                          if (idx >= 0) result = cursor.getString(idx)
+                      }
+                  }
+                  return result
+              }
+
+              /**
+               * بازسازی فایل PS1 .bin از ترکیب داده‌های mode و data
+               */
+              private fun reconstructCosiBin(modeFile: File, dataFile: File, outputFile: File) {
+                  val cdSync = byteArrayOf(
+                      0x00.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+                      0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+                      0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x00.toByte()
+                  )
+
+                  FileInputStream(modeFile).use { modeIn ->
+                      FileInputStream(dataFile).use { dataIn ->
+                          FileOutputStream(outputFile).use { binOut ->
+                              val modeBuf = ByteArray(16)
+                              val sectorData = ByteArray(2352)
+
+                              while (true) {
+                                  val mRead = modeIn.read(modeBuf)
+                                  if (mRead <= 0) break
+
+                                  // خواندن قطعه داده مربوط به سکتور
+                                  val dRead = dataIn.read(sectorData, 0, 2336)
+                                  if (dRead <= 0) break
+
+                                  // نوشتن Sync Header سکتور استاندارد دیسک (۱۲ بایت)
+                                  binOut.write(cdSync)
+                                  // نوشتن هدر سکتور از فایل mode (۴ بایت)
+                                  binOut.write(modeBuf, 0, 4)
+                                  // نوشتن دیتای اصلی سکتور
+                                  binOut.write(sectorData, 0, dRead)
                               }
-                          }
-
-                          val outputDir = File(getExternalFilesDir(null), "extracted_game")
-                          if (!outputDir.exists()) outputDir.mkdirs()
-
-                          runOnUiThread {
-                              tvStatus.text = "⏳ در حال استخراج (ممکن است چند دقیقه طول بکشد)..."
-                          }
-
-                          val res = extractPaq9aNative(tempArchive.absolutePath, outputDir.absolutePath)
-                          tempArchive.delete()
-
-                          val foundFiles = outputDir.walkTopDown()
-                              .filter { it.isFile && it.extension.lowercase() in playableExtensions }
-                              .map { it.absolutePath }
-                              .toList()
-
-                          runOnUiThread {
-                              progressBar.visibility = View.GONE
-                              btnSelectFile.isEnabled = true
-
-                              if (res == 0) {
-                                  val sb = StringBuilder()
-                                  sb.append("✅ استخراج با موفقیت انجام شد!\n\n")
-                                  sb.append("📂 مسیر خروجی:\n${outputDir.absolutePath}\n\n")
-                                  if (foundFiles.isNotEmpty()) {
-                                      sb.append("🎮 فایل‌های قابل بازی:\n")
-                                      foundFiles.forEach { sb.append("• $it\n") }
-                                  } else {
-                                      sb.append("⚠️ فایل اجرایی معروفی پیدا نشد؛ پوشه خروجی را بررسی کنید.")
-                                  }
-                                  tvStatus.text = sb.toString()
-                              } else {
-                                  tvStatus.text = "❌ خطا در استخراج (کد خطا: $res)"
-                              }
-                          }
-                      } catch (e: Exception) {
-                          runOnUiThread {
-                              progressBar.visibility = View.GONE
-                              btnSelectFile.isEnabled = true
-                              tvStatus.text = "❌ خطا: ${e.message}"
                           }
                       }
                   }
+              }
+
+              private fun checkAndReconstructCosi(dir: File): File? {
+                  val modeFiles = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".bin.mode", ignoreCase = true) }.toList()
+                  for (modeF in modeFiles) {
+                      val basePrefix = modeF.name.removeSuffix(".bin.mode")
+                      val dataF = File(modeF.parentFile, "$basePrefix.bin.data")
+                      if (dataF.exists()) {
+                          val outBin = File(modeF.parentFile, "$basePrefix.bin")
+                          try {
+                              reconstructCosiBin(modeF, dataF, outBin)
+                              // پس از تبدیل موفق، فایل‌های موقت را پاک می‌کنیم
+                              modeF.delete()
+                              dataF.delete()
+                              return outBin
+                          } catch (_: Exception) {}
+                      }
+                  }
+                  return null
+              }
+
+              private fun copyDirectoryToDocumentFolder(srcDir: File, destFolder: DocumentFile) {
+                  for (file in srcDir.listFiles() ?: emptyArray()) {
+                      if (file.isDirectory) {
+                          val sub = destFolder.findFile(file.name) ?: destFolder.createDirectory(file.name)
+                          if (sub != null) copyDirectoryToDocumentFolder(file, sub)
+                      } else {
+                          destFolder.findFile(file.name)?.delete()
+                          val newDoc = destFolder.createFile("application/octet-stream", file.name)
+                          if (newDoc != null) {
+                              contentResolver.openOutputStream(newDoc.uri)?.use { out ->
+                                  file.inputStream().use { inp -> inp.copyTo(out) }
+                              }
+                          }
+                      }
+                  }
+              }
+
+              private fun startProcessing(fileUri: Uri, folderUri: Uri) {
+                  setUiState(isProcessing = true)
+                  tvStatus.text = "⏳ ۱/۴: در حال آماده‌سازی و انتقال فایل انتخابی..."
+
+                  thread {
+                      val tempDir = File(cacheDir, "work_" + System.currentTimeMillis())
+                      tempDir.mkdirs()
+                      val stagingDir = File(tempDir, "extracted")
+                      stagingDir.mkdirs()
+
+                      try {
+                          val originalName = getFileName(fileUri)
+                          val tempArchive = File(tempDir, originalName)
+                          contentResolver.openInputStream(fileUri)?.use { input ->
+                              FileOutputStream(tempArchive).use { output -> input.copyTo(output) }
+                          }
+
+                          // بررسی نوع فایل
+                          val isPaq = tempArchive.length() >= 4 && tempArchive.inputStream().use {
+                              val h = ByteArray(4)
+                              it.read(h)
+                              h[0] == 'l'.code.toByte() && h[1] == 'P'.code.toByte() && h[2] == 'q'.code.toByte()
+                          }
+
+                          if (isPaq) {
+                              runOnUiThread {
+                                  tvStatus.text = "⏳ ۲/۴: در حال باز کردن آرشیو اصلی با PAQ9A..."
+                              }
+                              val res = extractPaq9aNative(tempArchive.absolutePath, stagingDir.absolutePath)
+                              tempArchive.delete()
+
+                              if (res != 0) {
+                                  runOnUiThread {
+                                      setUiState(isProcessing = false)
+                                      tvStatus.text = "❌ خطا در استخراج PAQ9A (کد خطا: $res)"
+                                  }
+                                  return@thread
+                              }
+                          } else {
+                              // اگر خود فایل انتخابی .bin.mode یا تک‌فایل بود، مستقیماً به staging منتقل می‌شود
+                              tempArchive.renameTo(File(stagingDir, originalName))
+                          }
+
+                          runOnUiThread {
+                              tvStatus.text = "⏳ ۳/۴: بررسی و تبدیل سکتورهای COSI به فایل نهایی دیسک (.bin)..."
+                          }
+
+                          // تبدیل خودکار تمام فایل‌های bin.data و bin.mode به فایل .bin
+                          checkAndReconstructCosi(stagingDir)
+
+                          runOnUiThread {
+                              tvStatus.text = "⏳ ۴/۴: انتقال فایل‌های نهایی به پوشه انتخابی شما..."
+                          }
+
+                          val targetDocFolder = DocumentFile.fromTreeUri(this, folderUri)
+                          if (targetDocFolder != null) {
+                              copyDirectoryToDocumentFolder(stagingDir, targetDocFolder)
+                          }
+
+                          val foundPlayable = stagingDir.walkTopDown()
+                              .filter { it.isFile && it.extension.lowercase() in playableExtensions }
+                              .map { "${it.name} (${it.length() / (1024 * 1024)} MB)" }
+                              .toList()
+
+                          runOnUiThread {
+                              setUiState(isProcessing = false)
+                              val sb = StringBuilder()
+                              sb.append("✅ تبدیل با موفقیت کامل شد!\n\n")
+                              sb.append("📂 فایل‌های دیسک ساخته‌شده در پوشه انتخابی قرار گرفتند.\n\n")
+                              if (foundPlayable.isNotEmpty()) {
+                                  sb.append("🎮 فایل‌های آماده بازی (با DuckStation یا ePSXe باز کنید):\n")
+                                  foundPlayable.forEach { sb.append("• $it\n") }
+                              }
+                              tvStatus.text = sb.toString()
+                          }
+
+                      } catch (e: Exception) {
+                          runOnUiThread {
+                              setUiState(isProcessing = false)
+                              tvStatus.text = "❌ خطا: ${e.message}"
+                          }
+                      } finally {
+                          tempDir.deleteRecursively()
+                      }
+                  }
+              }
+
+              private fun setUiState(isProcessing: Boolean) {
+                  progressBar.visibility = if (isProcessing) View.VISIBLE else View.GONE
+                  btnSelectFile.isEnabled = !isProcessing
+                  btnSelectFolder.isEnabled = !isProcessing
+                  btnStartExtract.isEnabled = !isProcessing && (selectedFileUri != null && selectedFolderUri != null)
               }
           }
           EOF
@@ -341,5 +668,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: paq9a-extractor-apk
+          name: paq9a-game-converter-apk
           path: app/build/outputs/apk/debug/app-debug.apk

@@ -312,7 +312,11 @@ jobs:
 
       - name: Download paq9a.cpp source
         run: |
-          wget -q https://mattmahoney.net/dc/paq9a.zip -O /tmp/paq9a.zip
+          curl -fL -A "Mozilla/5.0" "https://mattmahoney.net/dc/paq9a.zip" -o /tmp/paq9a.zip || true
+          if ! unzip -tq /tmp/paq9a.zip >/dev/null 2>&1; then
+            echo "Fallback to Wayback Machine..."
+            curl -fL "https://web.archive.org/web/2024id_/https://mattmahoney.net/dc/paq9a.zip" -o /tmp/paq9a.zip
+          fi
           unzip -o /tmp/paq9a.zip paq9a.cpp -d app/src/main/cpp/
 
       - name: Set up JDK 17

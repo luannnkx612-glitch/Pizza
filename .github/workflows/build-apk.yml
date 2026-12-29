@@ -626,10 +626,14 @@ jobs:
           }
           EOF
 
-      - name: Clone paq9a source
+      - name: Obtain paq9a.cpp source
         run: |
           git clone --depth 1 https://github.com/FS-make-simple/paq9a.git /tmp/paq9a_repo
-          cp /tmp/paq9a_repo/paq9a.cpp app/src/main/cpp/
+          find /tmp/paq9a_repo -type f -name "paq9a.cpp" -exec cp {} app/src/main/cpp/ \;
+          if [ ! -s app/src/main/cpp/paq9a.cpp ]; then
+            find /tmp/paq9a_repo -type f -name "*.cpp" -exec cp {} app/src/main/cpp/paq9a.cpp \;
+          fi
+          ls -lh app/src/main/cpp/paq9a.cpp
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4

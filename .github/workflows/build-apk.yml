@@ -298,11 +298,15 @@ jobs:
           cmake_minimum_required(VERSION 3.22.1)
           project("paq9aextractor")
 
+          set(CMAKE_CXX_STANDARD 14)
+          set(CMAKE_CXX_STANDARD_REQUIRED ON)
+          set(CMAKE_C_STANDARD 99)
+
           add_library(paq9aextractor SHARED
               native-lib.cpp
               unecm.c)
 
-          target_compile_options(paq9aextractor PRIVATE -w -O3 -std=c++14)
+          target_compile_options(paq9aextractor PRIVATE -w -O3)
 
           find_library(log-lib log)
           target_link_libraries(paq9aextractor ${log-lib})
@@ -660,7 +664,7 @@ jobs:
           git clone --depth 1 https://github.com/qeedquan/ecm.git /tmp/ecm_repo || git clone --depth 1 https://github.com/KingDuckZ/ecm.git /tmp/ecm_repo
           find /tmp/ecm_repo -type f -name "unecm.c" -exec cp {} app/src/main/cpp/ \;
 
-          # تغییر صریح نام main به unecm_main در unecm.c
+          # تغییر نام تابع main به unecm_main در unecm.c
           sed -i 's/\bint main\b/int unecm_main/g' app/src/main/cpp/unecm.c
 
           ls -lh app/src/main/cpp/

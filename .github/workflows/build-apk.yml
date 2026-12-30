@@ -403,7 +403,6 @@ jobs:
           import androidx.appcompat.app.AppCompatActivity
           import androidx.documentfile.provider.DocumentFile
           import java.io.File
-          import java.io.FileInputStream
           import java.io.FileOutputStream
           import kotlin.concurrent.thread
 
@@ -528,7 +527,6 @@ jobs:
                           val res = unecmNative(f.absolutePath, outBin.absolutePath)
                           if (res == 0 && outBin.exists() && outBin.length() > 0) {
                               f.delete()
-                              // اگر فایل companion mode وجود داشت پاک شود
                               val modeFile = File(f.parentFile, f.name.removeSuffix(".data") + ".mode")
                               if (modeFile.exists()) modeFile.delete()
                               createdBins.add(outBin)
@@ -600,7 +598,6 @@ jobs:
                               tvStatus.text = "⏳ ۳/۴: بررسی و تبدیل با موتور ECM Tools به فایل .bin..."
                           }
 
-                          // اجرای دیکامپرسر ECM
                           val newBins = processEcmFiles(stagingDir)
 
                           runOnUiThread {
@@ -655,16 +652,16 @@ jobs:
 
       - name: Obtain C/C++ sources (paq9a and unecm)
         run: |
-          # دانلود سورس paq9a
+          # 1. paq9a
           git clone --depth 1 https://github.com/FS-make-simple/paq9a.git /tmp/paq9a_repo
           find /tmp/paq9a_repo -type f -name "paq9a.cpp" -exec cp {} app/src/main/cpp/ \;
           if [ ! -s app/src/main/cpp/paq9a.cpp ]; then
             find /tmp/paq9a_repo -type f -name "*.cpp" -exec cp {} app/src/main/cpp/paq9a.cpp \;
           fi
 
-          # دانلود سورس رسمی unecm
-          git clone --depth 1 https://github.com/KingDuckZ/ecm.git /tmp/ecm_repo
-          cp /tmp/ecm_repo/unecm.c app/src/main/cpp/unecm.c
+          # 2. unecm
+          git clone --depth 1 https://github.com/qeedquan/ecm.git /tmp/ecm_repo || git clone --depth 1 https://github.com/KingDuckZ/ecm.git /tmp/ecm_repo
+          find /tmp/ecm_repo -type f -name "unecm.c" -exec cp {} app/src/main/cpp/ \;
 
           ls -lh app/src/main/cpp/
 

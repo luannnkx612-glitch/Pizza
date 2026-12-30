@@ -142,7 +142,6 @@ jobs:
                   android:orientation="vertical"
                   android:padding="20dp">
 
-                  <!-- Header -->
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
@@ -162,7 +161,6 @@ jobs:
                       android:gravity="center"
                       android:layout_marginBottom="24dp" />
 
-                  <!-- Card 1: Input File -->
                   <com.google.android.material.card.MaterialCardView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
@@ -207,7 +205,6 @@ jobs:
                       </LinearLayout>
                   </com.google.android.material.card.MaterialCardView>
 
-                  <!-- Card 2: Output Directory -->
                   <com.google.android.material.card.MaterialCardView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
@@ -252,7 +249,6 @@ jobs:
                       </LinearLayout>
                   </com.google.android.material.card.MaterialCardView>
 
-                  <!-- Action Button -->
                   <com.google.android.material.button.MaterialButton
                       android:id="@+id/btnStartExtract"
                       android:layout_width="match_parent"
@@ -264,7 +260,6 @@ jobs:
                       app:cornerRadius="12dp"
                       app:backgroundTint="#10B981" />
 
-                  <!-- Progress Bar -->
                   <com.google.android.material.progressindicator.LinearProgressIndicator
                       android:id="@+id/progressBar"
                       android:layout_width="match_parent"
@@ -275,7 +270,6 @@ jobs:
                       app:indicatorColor="#10B981"
                       app:trackColor="#334155" />
 
-                  <!-- Status Output Card -->
                   <com.google.android.material.card.MaterialCardView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
@@ -308,8 +302,7 @@ jobs:
               native-lib.cpp
               unecm.c)
 
-          set_source_files_properties(unecm.c PROPERTIES COMPILE_DEFINITIONS "main=unecm_main")
-          target_compile_options(paq9aextractor PRIVATE -O3 -std=c++14)
+          target_compile_options(paq9aextractor PRIVATE -w -O3 -std=c++14)
 
           find_library(log-lib log)
           target_link_libraries(paq9aextractor ${log-lib})
@@ -320,6 +313,10 @@ jobs:
           #include <string>
           #include <unistd.h>
           #include <cstdlib>
+          #include <cstdio>
+          #include <cstring>
+          #include <cmath>
+          #include <ctime>
 
           struct ExitException { int code; };
           #define exit(c) throw ExitException{c}
@@ -662,6 +659,9 @@ jobs:
           # 2. unecm
           git clone --depth 1 https://github.com/qeedquan/ecm.git /tmp/ecm_repo || git clone --depth 1 https://github.com/KingDuckZ/ecm.git /tmp/ecm_repo
           find /tmp/ecm_repo -type f -name "unecm.c" -exec cp {} app/src/main/cpp/ \;
+
+          # تغییر صریح نام main به unecm_main در unecm.c
+          sed -i 's/\bint main\b/int unecm_main/g' app/src/main/cpp/unecm.c
 
           ls -lh app/src/main/cpp/
 

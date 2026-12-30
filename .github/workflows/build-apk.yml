@@ -60,8 +60,8 @@ jobs:
                   applicationId = "com.example.paq9aextractor"
                   minSdk = 24
                   targetSdk = 35
-                  versionCode = 4
-                  versionName = "4.0"
+                  versionCode = 5
+                  versionName = "5.0"
               }
 
               buildTypes {
@@ -145,7 +145,7 @@ jobs:
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:text="🎮 استخراج و تبدیل بازی (PAQ9A + ECM)"
+                      android:text="🎮 مبدل و استخراج‌گر بازی"
                       android:textColor="#F8FAFC"
                       android:textSize="20sp"
                       android:textStyle="bold"
@@ -161,6 +161,7 @@ jobs:
                       android:gravity="center"
                       android:layout_marginBottom="24dp" />
 
+                  <!-- Card 1: Input File -->
                   <com.google.android.material.card.MaterialCardView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
@@ -205,6 +206,7 @@ jobs:
                       </LinearLayout>
                   </com.google.android.material.card.MaterialCardView>
 
+                  <!-- Card 2: Output Directory -->
                   <com.google.android.material.card.MaterialCardView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
@@ -249,6 +251,7 @@ jobs:
                       </LinearLayout>
                   </com.google.android.material.card.MaterialCardView>
 
+                  <!-- Action Button -->
                   <com.google.android.material.button.MaterialButton
                       android:id="@+id/btnStartExtract"
                       android:layout_width="match_parent"
@@ -260,6 +263,7 @@ jobs:
                       app:cornerRadius="12dp"
                       app:backgroundTint="#10B981" />
 
+                  <!-- Progress Bar -->
                   <com.google.android.material.progressindicator.LinearProgressIndicator
                       android:id="@+id/progressBar"
                       android:layout_width="match_parent"
@@ -270,6 +274,7 @@ jobs:
                       app:indicatorColor="#10B981"
                       app:trackColor="#334155" />
 
+                  <!-- Status Output Card -->
                   <com.google.android.material.card.MaterialCardView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"

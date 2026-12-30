@@ -1,4 +1,4 @@
-name: Build PAQ9A Extractor APK
+name: Build PAQ9A & ECM Extractor APK
 
 on:
   push:
@@ -60,8 +60,8 @@ jobs:
                   applicationId = "com.example.paq9aextractor"
                   minSdk = 24
                   targetSdk = 35
-                  versionCode = 3
-                  versionName = "3.0"
+                  versionCode = 4
+                  versionName = "4.0"
               }
 
               buildTypes {
@@ -112,7 +112,7 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
                   android:allowBackup="true"
-                  android:label="PAQ9A Game Converter"
+                  android:label="Game Extractor (PAQ9A + ECM)"
                   android:supportsRtl="true"
                   android:theme="@style/AppTheme">
                   <activity
@@ -146,9 +146,9 @@ jobs:
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:text="🎮 مبدل و استخراج‌گر بازی"
+                      android:text="🎮 استخراج و تبدیل بازی (PAQ9A + ECM)"
                       android:textColor="#F8FAFC"
-                      android:textSize="22sp"
+                      android:textSize="20sp"
                       android:textStyle="bold"
                       android:gravity="center"
                       android:layout_marginBottom="6dp" />
@@ -156,7 +156,7 @@ jobs:
                   <TextView
                       android:layout_width="match_parent"
                       android:layout_height="wrap_content"
-                      android:text="استخراج هوشمند PAQ9A و تبدیل bin.data/mode به فایل BIN بازی"
+                      android:text="پشتیبانی از PAQ9A و تبدیل مستقیم فایل‌های ECM / Data به فایل قابل بازی BIN"
                       android:textColor="#94A3B8"
                       android:textSize="12sp"
                       android:gravity="center"
@@ -181,7 +181,7 @@ jobs:
                           <TextView
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:text="📦 فایل آرشیو بازی"
+                              android:text="📦 فایل ورودی بازی"
                               android:textColor="#E2E8F0"
                               android:textSize="15sp"
                               android:textStyle="bold" />
@@ -200,7 +200,7 @@ jobs:
                               android:id="@+id/btnSelectFile"
                               android:layout_width="match_parent"
                               android:layout_height="48dp"
-                              android:text="انتخاب فایل بازی (.paq9a / .bin.mode / ...)"
+                              android:text="انتخاب فایل بازی (.paq9a / .ecm / ...)"
                               android:textSize="13sp"
                               app:cornerRadius="10dp"
                               app:backgroundTint="#3B82F6" />
@@ -257,7 +257,7 @@ jobs:
                       android:id="@+id/btnStartExtract"
                       android:layout_width="match_parent"
                       android:layout_height="56dp"
-                      android:text="🚀 شروع تبدیل و استخراج"
+                      android:text="🚀 شروع استخراج و تبدیل به BIN"
                       android:textSize="16sp"
                       android:textStyle="bold"
                       android:enabled="false"
@@ -304,7 +304,11 @@ jobs:
           cmake_minimum_required(VERSION 3.22.1)
           project("paq9aextractor")
 
-          add_library(paq9aextractor SHARED native-lib.cpp)
+          add_library(paq9aextractor SHARED
+              native-lib.cpp
+              unecm.c)
+
+          set_source_files_properties(unecm.c PROPERTIES COMPILE_DEFINITIONS "main=unecm_main")
           target_compile_options(paq9aextractor PRIVATE -O3 -std=c++14)
 
           find_library(log-lib log)
@@ -323,6 +327,8 @@ jobs:
           #include "paq9a.cpp"
           #undef main
           #undef exit
+
+          extern "C" int unecm_main(int argc, char** argv);
 
           extern "C" JNIEXPORT jint JNICALL
           Java_com_example_paq9aextractor_MainActivity_extractPaq9aNative(
@@ -351,6 +357,32 @@ jobs:
 
               env->ReleaseStringUTFChars(archivePath_, archivePath);
               env->ReleaseStringUTFChars(outputDir_, outputDir);
+
+              return result;
+          }
+
+          extern "C" JNIEXPORT jint JNICALL
+          Java_com_example_paq9aextractor_MainActivity_unecmNative(
+                  JNIEnv* env,
+                  jobject,
+                  jstring inPath_,
+                  jstring outPath_) {
+
+              const char* inPath = env->GetStringUTFChars(inPath_, nullptr);
+              const char* outPath = env->GetStringUTFChars(outPath_, nullptr);
+
+              char arg0[] = "unecm";
+              char* argv[] = { arg0, const_cast<char*>(inPath), const_cast<char*>(outPath), nullptr };
+
+              int result = -1;
+              try {
+                  result = unecm_main(3, argv);
+              } catch (...) {
+                  result = -1;
+              }
+
+              env->ReleaseStringUTFChars(inPath_, inPath);
+              env->ReleaseStringUTFChars(outPath_, outPath);
 
               return result;
           }
@@ -384,6 +416,7 @@ jobs:
               }
 
               external fun extractPaq9aNative(archivePath: String, outputDir: String): Int
+              external fun unecmNative(inPath: String, outPath: String): Int
 
               private var selectedFileUri: Uri? = null
               private var selectedFolderUri: Uri? = null
@@ -469,51 +502,40 @@ jobs:
                   return result
               }
 
-              private fun reconstructCosiBin(modeFile: File, dataFile: File, outputFile: File) {
-                  val cdSync = byteArrayOf(
-                      0x00.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
-                      0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
-                      0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x00.toByte()
-                  )
-
-                  FileInputStream(modeFile).use { modeIn ->
-                      FileInputStream(dataFile).use { dataIn ->
-                          FileOutputStream(outputFile).use { binOut ->
-                              val modeBuf = ByteArray(16)
-                              val sectorData = ByteArray(2352)
-
-                              while (true) {
-                                  val mRead = modeIn.read(modeBuf)
-                                  if (mRead <= 0) break
-
-                                  val dRead = dataIn.read(sectorData, 0, 2336)
-                                  if (dRead <= 0) break
-
-                                  binOut.write(cdSync)
-                                  binOut.write(modeBuf, 0, 4)
-                                  binOut.write(sectorData, 0, dRead)
-                              }
-                          }
-                      }
+              private fun isEcmHeader(file: File): Boolean {
+                  if (file.length() < 4) return false
+                  return file.inputStream().use {
+                      val b = ByteArray(4)
+                      it.read(b)
+                      b[0] == 'E'.code.toByte() && b[1] == 'C'.code.toByte() && b[2] == 'M'.code.toByte() && b[3] == 0.toByte()
                   }
               }
 
-              private fun checkAndReconstructCosi(dir: File): File? {
-                  val modeFiles = dir.walkTopDown().filter { it.isFile && it.name.endsWith(".bin.mode", ignoreCase = true) }.toList()
-                  for (modeF in modeFiles) {
-                      val basePrefix = modeF.name.removeSuffix(".bin.mode")
-                      val dataF = File(modeF.parentFile, "$basePrefix.bin.data")
-                      if (dataF.exists()) {
-                          val outBin = File(modeF.parentFile, "$basePrefix.bin")
-                          try {
-                              reconstructCosiBin(modeF, dataF, outBin)
-                              modeF.delete()
-                              dataF.delete()
-                              return outBin
-                          } catch (_: Exception) {}
+              private fun processEcmFiles(dir: File): List<File> {
+                  val createdBins = mutableListOf<File>()
+                  val candidateFiles = dir.walkTopDown().filter { it.isFile }.toList()
+                  for (f in candidateFiles) {
+                      val isEcm = f.name.endsWith(".ecm", ignoreCase = true) || isEcmHeader(f)
+                      if (isEcm) {
+                          val outName = if (f.name.endsWith(".ecm", ignoreCase = true)) {
+                              f.name.removeSuffix(".ecm")
+                          } else if (f.name.endsWith(".bin.data", ignoreCase = true)) {
+                              f.name.removeSuffix(".data")
+                          } else {
+                              f.nameWithoutExtension + ".bin"
+                          }
+                          val outBin = File(f.parentFile, outName)
+                          val res = unecmNative(f.absolutePath, outBin.absolutePath)
+                          if (res == 0 && outBin.exists() && outBin.length() > 0) {
+                              f.delete()
+                              // اگر فایل companion mode وجود داشت پاک شود
+                              val modeFile = File(f.parentFile, f.name.removeSuffix(".data") + ".mode")
+                              if (modeFile.exists()) modeFile.delete()
+                              createdBins.add(outBin)
+                          }
                       }
                   }
-                  return null
+                  return createdBins
               }
 
               private fun copyDirectoryToDocumentFolder(srcDir: File, destFolder: DocumentFile) {
@@ -535,7 +557,7 @@ jobs:
 
               private fun startProcessing(fileUri: Uri, folderUri: Uri) {
                   setUiState(isProcessing = true)
-                  tvStatus.text = "⏳ ۱/۴: در حال آماده‌سازی و انتقال فایل انتخابی..."
+                  tvStatus.text = "⏳ ۱/۴: در حال آماده‌سازی و انتقال فایل..."
 
                   thread {
                       val tempDir = File(cacheDir, "work_" + System.currentTimeMillis())
@@ -558,7 +580,7 @@ jobs:
 
                           if (isPaq) {
                               runOnUiThread {
-                                  tvStatus.text = "⏳ ۲/۴: در حال باز کردن آرشیو اصلی با PAQ9A..."
+                                  tvStatus.text = "⏳ ۲/۴: در حال استخراج آرشیو PAQ9A..."
                               }
                               val res = extractPaq9aNative(tempArchive.absolutePath, stagingDir.absolutePath)
                               tempArchive.delete()
@@ -575,13 +597,14 @@ jobs:
                           }
 
                           runOnUiThread {
-                              tvStatus.text = "⏳ ۳/۴: بررسی و بازسازی سکتورهای COSI به فایل نهایی دیسک (.bin)..."
+                              tvStatus.text = "⏳ ۳/۴: بررسی و تبدیل با موتور ECM Tools به فایل .bin..."
                           }
 
-                          checkAndReconstructCosi(stagingDir)
+                          // اجرای دیکامپرسر ECM
+                          val newBins = processEcmFiles(stagingDir)
 
                           runOnUiThread {
-                              tvStatus.text = "⏳ ۴/۴: انتقال فایل‌های نهایی به پوشه انتخابی شما..."
+                              tvStatus.text = "⏳ ۴/۴: انتقال فایل‌ها به پوشه ذخیره‌سازی شما..."
                           }
 
                           val targetDocFolder = DocumentFile.fromTreeUri(this, folderUri)
@@ -597,10 +620,14 @@ jobs:
                           runOnUiThread {
                               setUiState(isProcessing = false)
                               val sb = StringBuilder()
-                              sb.append("✅ تبدیل با موفقیت کامل شد!\n\n")
-                              sb.append("📂 فایل‌های دیسک ساخته‌شده در پوشه انتخابی قرار گرفتند.\n\n")
+                              if (newBins.isNotEmpty()) {
+                                  sb.append("🎉 موفقیت! فایل با موتور ECM به فرمت BIN تبدیل شد!\n\n")
+                              } else {
+                                  sb.append("✅ فایل‌ها با موفقیت استخراج و منتقل شدند.\n\n")
+                              }
+                              sb.append("📂 فایل‌ها در پوشه انتخابی قرار گرفتند.\n\n")
                               if (foundPlayable.isNotEmpty()) {
-                                  sb.append("🎮 فایل‌های آماده بازی (با DuckStation یا ePSXe باز کنید):\n")
+                                  sb.append("🎮 فایل‌های آماده بازی:\n")
                                   foundPlayable.forEach { sb.append("• $it\n") }
                               }
                               tvStatus.text = sb.toString()
@@ -626,14 +653,20 @@ jobs:
           }
           EOF
 
-      - name: Obtain paq9a.cpp source
+      - name: Obtain C/C++ sources (paq9a and unecm)
         run: |
+          # دانلود سورس paq9a
           git clone --depth 1 https://github.com/FS-make-simple/paq9a.git /tmp/paq9a_repo
           find /tmp/paq9a_repo -type f -name "paq9a.cpp" -exec cp {} app/src/main/cpp/ \;
           if [ ! -s app/src/main/cpp/paq9a.cpp ]; then
             find /tmp/paq9a_repo -type f -name "*.cpp" -exec cp {} app/src/main/cpp/paq9a.cpp \;
           fi
-          ls -lh app/src/main/cpp/paq9a.cpp
+
+          # دانلود سورس رسمی unecm
+          git clone --depth 1 https://github.com/KingDuckZ/ecm.git /tmp/ecm_repo
+          cp /tmp/ecm_repo/unecm.c app/src/main/cpp/unecm.c
+
+          ls -lh app/src/main/cpp/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -657,5 +690,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: paq9a-game-converter-apk
+          name: paq9a-ecm-game-converter-apk
           path: app/build/outputs/apk/debug/app-debug.apk
